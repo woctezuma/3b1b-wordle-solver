@@ -34,9 +34,27 @@ python simulations.py --game-name dungleon
 Alternatively, run [`wordle_solver.ipynb`][colab-notebook]
 [![Open In Colab][colab-badge]][colab-notebook]
 
+## Testing
+
+Run the test suite with:
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
 ## Results
 
 Results are shown [on the Wiki][wiki-results].
+
+For example, the top opening guesses for Wordle (uniform prior over the possible answers, ranked by expected score) are:
+
+| Rank | Guess | Expected score | Entropy (bits) |
+| ---: | :---- | -------------: | -------------: |
+| 1 | soare | 3.6646 | 5.8860 |
+| 2 | raise | 3.6646 | 5.8779 |
+| 3 | roate | 3.6650 | 5.8828 |
+| 4 | raile | 3.6676 | 5.8657 |
+| 5 | reast | 3.6676 | 5.8655 |
 
 ## References
 
