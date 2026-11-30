@@ -22,8 +22,11 @@ def get_pattern_distributions(allowed_words, possible_words, weights, game_name)
     n = len(allowed_words)
     distributions = np.zeros((n, 3**5))
     n_range = np.arange(n)
-    for j, prob in enumerate(weights):
-        distributions[n_range, pattern_matrix[:, j]] += prob
+    np.add.at(
+        distributions,
+        (n_range[:, None], pattern_matrix),
+        np.broadcast_to(weights, pattern_matrix.shape),
+    )
     return distributions
 
 

@@ -5,9 +5,8 @@ from src.entropy import (
     entropy_of_distributions,
     get_bucket_counts,
     get_entropies,
-    get_pattern_distributions,
 )
-from src.pattern import get_pattern, get_possible_words, get_word_buckets
+from src.pattern import get_pattern, get_pattern_matrix, get_possible_words
 from src.prior import get_word_list
 
 # Solvers
@@ -63,8 +62,6 @@ def get_expected_scores(
         return expected_scores
 
     # For the top candidates, refine the score by looking two steps out
-    # This is currently quite slow, and could be optimized to be faster.
-    # But why?
     sorted_indices = np.argsort(expected_scores)
     allowed_second_guesses = get_word_list(game_name)
     expected_scores += 1  # Push up the rest
@@ -74,22 +71,39 @@ def get_expected_scores(
     ):
         guess = allowed_words[i]
         h1 = h1s[i]
-        dist = get_pattern_distributions([guess], possible_words, weights, game_name)[0]
-        buckets = get_word_buckets(guess, possible_words, game_name)
-        second_guesses = [
-            optimal_guess(
+        hashes = get_pattern_matrix([guess], possible_words, game_name).flatten()
+        dist = np.zeros(3**5)
+        buckets = [[] for _ in range(3**5)]
+        for word, pattern_hash, prob in zip(
+            possible_words,
+            hashes,
+            weights,
+            strict=True,
+        ):
+            dist[pattern_hash] += prob
+            buckets[pattern_hash].append(word)
+        second_guesses = [None] * 3**5
+        h2s = np.zeros(3**5)
+        for pattern, bucket in enumerate(buckets):
+            if not bucket:
+                continue
+            if len(bucket) == 1:
+                second_guesses[pattern] = bucket[0]
+                continue
+            second_guess = optimal_guess(
                 allowed_second_guesses,
                 bucket,
                 priors,
                 game_name=game_name,
                 look_two_ahead=False,
             )
-            for bucket in buckets
-        ]
-        h2s = [
-            get_entropies([guess2], bucket, get_weights(bucket, priors), game_name)[0]
-            for guess2, bucket in zip(second_guesses, buckets, strict=True)
-        ]
+            second_guesses[pattern] = second_guess
+            h2s[pattern] = get_entropies(
+                [second_guess],
+                bucket,
+                get_weights(bucket, priors),
+                game_name,
+            )[0]
 
         prob = word_to_weight.get(guess, 0)
         expected_scores[i] = sum(

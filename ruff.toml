@@ -1,0 +1,2 @@
+[lint.per-file-ignores]
+"tests/**" = ["ARG001", "PT009", "S101"]
