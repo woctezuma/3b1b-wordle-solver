@@ -2,7 +2,7 @@ import numpy as np
 
 from src.pattern_utils import generate_pattern_matrix
 
-CHUNK_SIZE = 13000
+CHUNK_SIZE = 2048
 
 
 def chunks(lst, length):
