@@ -10,8 +10,8 @@ from src.file import get_pattern_matrix_fname
 from src.pattern_utils import EXACT, MISPLACED, MISS, generate_pattern_matrix
 from src.prior import get_word_list
 
-# To store the large grid of patterns at run time
-PATTERN_GRID_DATA: dict[str, Any] = {}
+# To store the large grid of patterns at run time, keyed by game name
+PATTERN_GRID_DATA: dict[str, dict[str, Any]] = {}
 
 
 # Generating color patterns between strings, etc.
@@ -27,20 +27,22 @@ def generate_full_pattern_matrix(game_name):
 
 def get_pattern_matrix(words1, words2, game_name):
     pattern_matrix_fname = get_pattern_matrix_fname(game_name)
-    if not PATTERN_GRID_DATA:
+    if game_name not in PATTERN_GRID_DATA:
         if not Path(pattern_matrix_fname).exists():
             logger = logging.getLogger(__name__)
             logger.info(
                 "Generating pattern matrix. This takes a minute, but\nthe result will be saved to file so that it only\nneeds to be computed once.",
             )
             generate_full_pattern_matrix(game_name)
-        PATTERN_GRID_DATA["grid"] = np.load(pattern_matrix_fname)
-        PATTERN_GRID_DATA["words_to_index"] = dict(
-            zip(get_word_list(game_name), itertools.count(), strict=False),
-        )
+        PATTERN_GRID_DATA[game_name] = {
+            "grid": np.load(pattern_matrix_fname),
+            "words_to_index": dict(
+                zip(get_word_list(game_name), itertools.count(), strict=False),
+            ),
+        }
 
-    full_grid = PATTERN_GRID_DATA["grid"]
-    words_to_index = PATTERN_GRID_DATA["words_to_index"]
+    full_grid = PATTERN_GRID_DATA[game_name]["grid"]
+    words_to_index = PATTERN_GRID_DATA[game_name]["words_to_index"]
 
     indices1 = [words_to_index[w] for w in words1]
     indices2 = [words_to_index[w] for w in words2]
@@ -48,8 +50,8 @@ def get_pattern_matrix(words1, words2, game_name):
 
 
 def get_pattern(guess, answer, game_name):
-    if PATTERN_GRID_DATA:
-        saved_words = PATTERN_GRID_DATA["words_to_index"]
+    if game_name in PATTERN_GRID_DATA:
+        saved_words = PATTERN_GRID_DATA[game_name]["words_to_index"]
         if guess in saved_words and answer in saved_words:
             return get_pattern_matrix([guess], [answer], game_name)[0, 0]
     return generate_pattern_matrix([guess], [answer])[0, 0]

@@ -3,7 +3,6 @@ import json
 import random
 from pathlib import Path
 
-import numpy as np
 from tqdm import tqdm
 
 from src.file import get_simulation_results_folder
@@ -13,7 +12,7 @@ from src.pattern import (
     pattern_to_int_list,
     patterns_to_string,
 )
-from src.prior import get_frequency_based_priors, get_true_wordle_prior, get_word_list
+from src.prior import get_default_priors, get_true_wordle_prior, get_word_list
 from src.solver import brute_force_optimal_guess, optimal_guess
 
 GAME_NAMES = ["wordle", "dungleon"]
@@ -42,6 +41,9 @@ def simulate_games(
     all_words = get_word_list(game_name, short=False)
     short_word_list = get_word_list(game_name, short=True)
 
+    if priors is None:
+        priors = get_default_priors(game_name)
+
     if first_guess is None:
         first_guess = optimal_guess(
             all_words,
@@ -53,10 +55,7 @@ def simulate_games(
             optimize_for_uniform_distribution=optimize_for_uniform_distribution,
         )
 
-    if priors is None:
-        priors = get_frequency_based_priors(game_name)
-
-    if test_set is None or test_set[0] is None:
+    if test_set is None or len(test_set) == 0 or test_set[0] is None:
         test_set = short_word_list
 
     if shuffle:
@@ -74,7 +73,11 @@ def simulate_games(
             for g, p in zip(guesses, patterns, strict=True)
         )
         if second_guess_map is not None and len(patterns) == 1:
-            next_guess_map[phash] = second_guess_map[patterns[0]]
+            pattern_hash = int(patterns[0])
+            if pattern_hash in second_guess_map:
+                next_guess_map[phash] = second_guess_map[pattern_hash]
+            else:
+                next_guess_map[phash] = second_guess_map[str(pattern_hash)]
         if phash not in next_guess_map:
             choices = all_words
             if hard_mode:
@@ -102,7 +105,8 @@ def simulate_games(
 
     # Go through each answer in the test set, play the game,
     # and keep track of the stats.
-    scores = np.zeros(0, dtype=int)
+    scores = []
+    score_counts = {}
     game_results = []
     score_dist = []
     total_guesses = 0
@@ -131,12 +135,11 @@ def simulate_games(
             guess = get_next_guess(guesses, patterns, possibilities)
 
         # Accumulate stats
-        scores = np.append(scores, [score])
-        score_dist = [
-            int((scores == i).sum()) for i in range(1, scores.max(initial=0) + 1)
-        ]
-        total_guesses = scores.sum()
-        average = scores.mean()
+        scores.append(score)
+        score_counts[score] = score_counts.get(score, 0) + 1
+        score_dist = [score_counts.get(i, 0) for i in range(1, max(score_counts) + 1)]
+        total_guesses += score
+        average = total_guesses / len(scores)
         seen.add(answer)
 
         game_results.append(
@@ -158,14 +161,14 @@ def simulate_games(
                     f"Guesses: {guesses}",
                     f"Reductions: {possibility_counts}",
                     *patterns_to_string((*patterns, 3**5 - 1)).split("\n"),
-                    *" " * (6 - len(patterns)),
+                    " " * (6 - len(patterns)),
                     f"Distribution: {score_dist}",
                     f"Total guesses: {total_guesses}",
                     f"Average: {average}",
-                    *" " * 2,
+                    " " * 2,
                 ],
             )
-            if answer is not test_set[0]:
+            if answer != test_set[0]:
                 # Move cursor back up to the top of the message
                 n = len(message.split("\n")) + 1
                 print("\033[F\033[K" * n)
@@ -175,8 +178,8 @@ def simulate_games(
 
     final_result = {
         "score_distribution": score_dist,
-        "total_guesses": int(total_guesses),
-        "average_score": float(scores.mean()),
+        "total_guesses": total_guesses,
+        "average_score": total_guesses / len(scores),
         "game_results": game_results,
     }
 
@@ -187,7 +190,8 @@ def simulate_games(
     ):
         if file:
             path = Path(get_simulation_results_folder(game_name)) / file
-            with Path(path).open("w", encoding="utf8") as fp:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("w", encoding="utf8") as fp:
                 json.dump(obj, fp)
 
     return final_result, next_guess_map

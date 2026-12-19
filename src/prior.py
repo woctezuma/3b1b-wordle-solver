@@ -28,7 +28,7 @@ def get_word_list(game_name, short=False):
 
 def get_word_frequencies(game_name, regenerate=False):
     word_freq_map_fname = get_word_freq_map_fname(game_name)
-    if Path(word_freq_map_fname).exists() or regenerate:
+    if Path(word_freq_map_fname).exists() and not regenerate:
         with Path(word_freq_map_fname).open(encoding="utf8") as fp:
             return json.load(fp)
     # Otherwise, regenerate
@@ -75,3 +75,9 @@ def get_true_wordle_prior(game_name):
     words = get_word_list(game_name)
     short_words = get_word_list(game_name, short=True)
     return {w: int(w in short_words) for w in words}
+
+
+def get_default_priors(game_name):
+    if Path(get_word_freq_fname(game_name)).exists():
+        return get_frequency_based_priors(game_name)
+    return get_true_wordle_prior(game_name)
