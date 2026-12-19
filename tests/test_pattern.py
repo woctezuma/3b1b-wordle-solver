@@ -69,5 +69,19 @@ class TestGetPossibleWords(unittest.TestCase):
             )
 
 
+class TestPatternCachePerGame(unittest.TestCase):
+    def setUp(self):
+        pattern_mod.PATTERN_GRID_DATA.clear()
+        self.addCleanup(pattern_mod.PATTERN_GRID_DATA.clear)
+
+    def test_other_game_does_not_use_cached_grid(self):
+        pattern_mod.PATTERN_GRID_DATA["wordle"] = {
+            "grid": np.zeros((1, 1), dtype=np.uint8),
+            "words_to_index": {"crane": 0},
+        }
+        pattern = pattern_mod.get_pattern("crane", "crane", "dungleon")
+        self.assertEqual(pattern, 3**5 - 1)
+
+
 if __name__ == "__main__":
     unittest.main()

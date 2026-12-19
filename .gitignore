@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+
+data/*/pattern_matrix.npy
+data/*/freq_map.json
+data/*/simulation_results/
